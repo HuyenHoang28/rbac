@@ -44,7 +44,7 @@ function parseSort(raw, allowed, details) {
 }
 
 // Thoát ký tự đặc biệt trước khi đưa từ khóa vào $regex
-const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\]/g, "\$&");
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const pageMeta = (page, limit, totalItems) => ({
   page,
