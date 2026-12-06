@@ -39,7 +39,7 @@ const ROLES = [
 //   - các bạn xung quanh: member; ít nhất 1 người mang vai trò tự tạo
 const DEFAULT_PASSWORD = process.env.SEED_PASSWORD || "Admin@2026";
 const USERS = [
-  { email: "20220000@sis.hust.edu.vn", fullName: "Họ Tên Của Bạn", phone: "+84900000000", roles: ["super-admin"] },
+  { email: "huyen.hth235346@sis.hust.edu.vn", fullName: "Hoàng Thị Hà Huyền", phone: null, roles: ["super-admin"] },
   { email: "20220001@sis.hust.edu.vn", fullName: "Thành Viên Nhóm A", phone: null, roles: ["user-manager"] },
   { email: "20220002@sis.hust.edu.vn", fullName: "Thành Viên Nhóm B", phone: null, roles: ["auditor"] },
   { email: "20220003@sis.hust.edu.vn", fullName: "Bạn Ngồi Cạnh 1", phone: null, roles: ["member"] },

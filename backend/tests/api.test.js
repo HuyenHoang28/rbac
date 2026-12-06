@@ -147,9 +147,9 @@ test("Quy tắc bổ sung: BR-03/04/05/06, vai trò tự tạo, 404 JSON, ETag",
   err(await call("DELETE", `/users/${root}`, { token: tok.admin }), 403, "SELF_ACTION_FORBIDDEN");
   err(await call("DELETE", `/users/${root}/roles/${ids["super-admin"]}`, { token: tok.admin }), 403, "SELF_ACTION_FORBIDDEN");
   // BR-04 + BR-08: khóa 1 trong 2 super-admin được; khóa nốt người cuối → 409
-  const other = ids["20220000@sis.hust.edu.vn"];
+  const other = ids["huyen.hth235346@sis.hust.edu.vn"];
   assert.equal((await call("PATCH", `/users/${other}`, { token: tok.admin, body: { status: "locked" } })).status, 200);
-  err(await call("POST", "/auth/tokens", { body: { grantType: "password", email: "20220000@sis.hust.edu.vn", password: PW } }), 403, "ACCOUNT_LOCKED");
+  err(await call("POST", "/auth/tokens", { body: { grantType: "password", email: "huyen.hth235346@sis.hust.edu.vn", password: PW } }), 403, "ACCOUNT_LOCKED");
   err(await call("PATCH", `/users/${root}`, { token: tok.manager, body: { status: "locked" } }), 409, "LAST_SUPER_ADMIN");
   err(await call("DELETE", `/users/${root}/roles/${ids["super-admin"]}`, { token: tok.manager }), 403, "PRIVILEGE_ESCALATION");
   assert.equal((await call("PATCH", `/users/${other}`, { token: tok.admin, body: { status: "active" } })).status, 200);
