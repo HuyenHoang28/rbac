@@ -1,0 +1,7 @@
+node_modules/
+.env
+*.log
+.DS_Store
+# Đề bài và mẫu báo cáo (không thuộc mã nguồn)
+*.pdf
+*.docx
