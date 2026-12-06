@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Người dùng & Phân quyền</title>
+  <!-- React CDN -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Axios CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f5f6f8; margin: 0; color: #222; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    label { display: block; font-weight: 600; margin-top: 10px; font-size: 14px; }
+    input[type=text], input[type=email], input[type=password], input[type=tel], select, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; margin-top: 4px; }
+    .toolbar input, .toolbar select { width: auto; margin-top: 0; }
+    .toolbar input[type=text] { flex: 1; min-width: 200px; }
+    button { padding: 8px 12px; border: 1px solid #ccc; border-radius: 4px; background: #fff; cursor: pointer; font-size: 14px; margin: 2px; }
+    button:hover:not(:disabled) { background: #f0f0f0; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid #eee; text-align: left; font-size: 14px; vertical-align: top; }
+    th { background: #fafafa; }
+    .table-wrap { overflow-x: auto; background: #fff; border-radius: 6px; }
+    .error { color: #c62828; font-size: 13px; margin: 4px 0 0; }
+    .login { max-width: 360px; margin: 80px auto; background: #fff; padding: 24px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 8px; }
+    .modal-content { background: #fff; padding: 20px; border-radius: 8px; width: 460px; max-width: 100%; max-height: 90vh; overflow-y: auto; }
+    .modal-content h3 { margin-top: 0; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 14px; }
+    .group-title { font-weight: 700; margin-top: 12px; text-transform: capitalize; border-bottom: 1px solid #eee; }
+
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .muted { color: #666; font-size: 14px; }
+    .tabs { display: flex; gap: 4px; border-bottom: 2px solid #eee; margin-bottom: 16px; }
+    .tabs button.active { background: #4CAF50; color: #fff; }
+    .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .badge { display: inline-block; padding: 2px 8px; margin: 2px; border-radius: 10px; font-size: 12px; background: #e3f2fd; color: #1565c0; }
+    .badge.locked { background: #ffebee; color: #c62828; }
+    .badge.active { background: #e8f5e9; color: #2e7d32; }
+    .badge.system { background: #fff3e0; color: #e65100; }
+    button.primary { background: #4CAF50; color: #fff; border-color: #4CAF50; }
+    button.primary:hover:not(:disabled) { background: #43a047; }
+    button.danger { background: #e53935; color: #fff; border-color: #e53935; }
+    button.danger:hover:not(:disabled) { background: #d32f2f; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .check { display: flex; align-items: flex-start; gap: 8px; font-weight: normal; margin-top: 6px; }
+    .check input { margin-top: 3px; }
+    .toast { position: fixed; right: 16px; bottom: 16px; padding: 12px 16px; border-radius: 6px; color: #fff; max-width: 360px; z-index: 20; }
+    .toast.success { background: #2e7d32; }
+    .toast.error { background: #c62828; }
+    .perm-list { display: flex; flex-wrap: wrap; }
+
+    /* Responsive: breakpoint 768px */
+    @media (max-width: 768px) {
+      body { font-size: 14px; }
+      .container { padding: 8px; }
+      .login { margin: 24px auto; }
+      table { min-width: 640px; font-size: 13px; }
+      .modal-content { width: 95%; padding: 14px; }
+      button { min-width: 44px; min-height: 44px; }
+      input[type=text], input[type=email], input[type=password], input[type=tel], select { min-height: 44px; }
+      .toolbar input, .toolbar select { flex: 1 1 140px; }
+      .tabs { overflow-x: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    // Chỉ cần đổi API_BASE khi chuyển giữa Backend local / Backend triển khai / mock server của giảng viên.
+    const API_BASE = "http://localhost:3001/api/v1";
+    // const API_BASE = "<MOCK_URL>/good/api/v1";
+
+    const TOKEN_KEY = "rbac_token";
+    const getToken = () => sessionStorage.getItem(TOKEN_KEY);
+    const setToken = (t) => (t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY));
+
+    const api = axios.create({ baseURL: API_BASE, timeout: 10000 });
+
+    // Request interceptor: tự gắn Bearer token cho MỌI request (chỉ làm ở đây)
+    api.interceptors.request.use((config) => {
+      const token = getToken();
+      if (token) config.headers.Authorization = `Bearer ${token}`;
+      return config;
+    });
+
+    // Response interceptor: chuẩn hóa lỗi + xử lý 401 tập trung
+    api.interceptors.response.use(
+      (res) => res,
+      (error) => {
+        if (!error.response) {
+          return Promise.reject({
+            status: 0, code: "NETWORK_ERROR", details: [],
+            message: error.code === "ECONNABORTED" ? "Máy chủ phản hồi quá lâu." : "Không kết nối được máy chủ (kiểm tra server, mạng hoặc CORS).",
+          });
+        }
+        const { status, data } = error.response;
+        const err = {
+          status,
+          code: data?.error?.code || `HTTP_${status}`,
+          message: data?.error?.message || `Lỗi ${status}`,
+          details: data?.error?.details || [],
+        };
+        if (status === 401 && !error.config.url.endsWith("/auth/tokens")) {
+          setToken(null);
+          window.dispatchEvent(new Event("auth:expired")); // App lắng nghe để về màn hình đăng nhập
+        }
+        return Promise.reject(err);
+      }
+    );
+
+    // Kiểm tra quyền phía giao diện (chỉ để ẩn/hiện; bảo mật thật nằm ở Backend)
+    const can = (me, perm) => !!me && me.permissions.includes(perm);
+    const sameId = (a, b) => String(a) === String(b);
+    const missingPerms = (role, me) => role.permissions.filter((p) => !me.permissions.includes(p));
+
+    function LoginPage({ onLoggedIn }) {
+      const [form, setForm] = useState({ email: "", password: "" });
+      const [error, setError] = useState("");
+      const [loading, setLoading] = useState(false);
+
+      const handleSubmit = async (e) => {
+        e.preventDefault();
+        if (!form.email.trim() || !form.password) return setError("Vui lòng nhập email và mật khẩu.");
+        setLoading(true);
+        setError("");
+        try {
+          const { data } = await api.post("/auth/tokens", { grantType: "password", email: form.email.trim(), password: form.password });
+          setToken(data.accessToken);
+          await onLoggedIn();
+        } catch (err) {
+          setToken(null);
+          setError(err.message); // 401 sai thông tin, 403 bị khóa, 0 lỗi mạng
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      return (
+        <form className="login" onSubmit={handleSubmit}>
+          <h1>Đăng nhập</h1>
+          <label>Email</label>
+          <input name="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          <label>Mật khẩu</label>
+          <input name="password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          {error && <p className="error">{error}</p>}
+          <div className="modal-actions">
+            <button className="primary" type="submit" disabled={loading}>{loading ? "Đang đăng nhập…" : "Đăng nhập"}</button>
+          </div>
+        </form>
+      );
+    }
+
+    function App() {
+      const [me, setMe] = useState(null);
+      const [checking, setChecking] = useState(!!getToken());
+      const [tab, setTab] = useState("users");
+      const [toast, setToast] = useState(null);
+      const toastTimer = useRef(null);
+
+      const notify = useCallback((type, text) => {
+        setToast({ type, text });
+        clearTimeout(toastTimer.current); // hủy hẹn giờ của thông báo trước
+        toastTimer.current = setTimeout(() => setToast(null), 4000);
+      }, []);
+
+      const loadMe = useCallback(async () => {
+        const { data } = await api.get("/me");
+        setMe(data);
+        return data;
+      }, []);
+
+      // Còn token trong sessionStorage (F5 trang) -> thử lấy lại /me
+      useEffect(() => {
+        if (!getToken()) return;
+        (async () => {
+          try { await loadMe(); } catch (err) { /* 401 đã được interceptor xử lý */ }
+          setChecking(false);
+        })();
+      }, [loadMe]);
+
+      // Interceptor báo 401 -> về màn hình đăng nhập
+      useEffect(() => {
+        const onExpired = () => { setMe(null); notify("error", "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."); };
+        window.addEventListener("auth:expired", onExpired);
+        return () => window.removeEventListener("auth:expired", onExpired);
+      }, [notify]);
+
+      const logout = () => { setToken(null); setMe(null); setTab("users"); };
+
+      if (checking) return <div className="container">Đang tải…</div>;
+
+      const tabs = [
+        can(me, "users:read") && { key: "users", label: "Người dùng" },
+        can(me, "roles:read") && { key: "roles", label: "Vai trò" },
+        me && { key: "me", label: "Hồ sơ của tôi" },
+      ].filter(Boolean);
+      const current = tabs.some((t) => t.key === tab) ? tab : tabs[0]?.key;
+
+      return (
+        <div className="container">
+          {!me ? (
+            <LoginPage onLoggedIn={loadMe} />
+          ) : (
+            <>
+              <div className="header">
+                <div>
+                  <h1>Quản lý Người dùng &amp; Phân quyền</h1>
+                  <div className="muted">
+                    {me.fullName} ({me.email}) · {me.roles.map((r) => <span key={r.id} className="badge">{r.name}</span>)}
+                  </div>
+                </div>
+                <button onClick={logout}>Đăng xuất</button>
+              </div>
+              <div className="tabs">
+                {tabs.map((t) => (
+                  <button key={t.key} className={current === t.key ? "active" : ""} onClick={() => setTab(t.key)}>{t.label}</button>
+                ))}
+              </div>
+              {current === "users" && <UsersPage me={me} notify={notify} reloadMe={loadMe} />}
+              {current === "roles" && <RolesPage me={me} notify={notify} reloadMe={loadMe} />}
+              {current === "me" && <MyProfile me={me} />}
+            </>
+          )}
+          {toast && <div className={`toast ${toast.type}`}>{toast.text}</div>}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
