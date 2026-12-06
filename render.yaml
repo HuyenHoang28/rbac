@@ -7,7 +7,6 @@ services:
     rootDir: backend
     buildCommand: npm install --omit=dev
     startCommand: npm start
-    healthCheckPath: /api/v1/permissions # trả 401 khi chưa đăng nhập nhưng chứng tỏ server sống
     envVars:
       - key: NODE_VERSION
         value: 22
